@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+
+    <!-- ── Console (human-readable for local dev) ─────────────────────────── -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!-- ── Loki4j 2.0.3 appender ──────────────────────────────────────────── -->
+    <appender name="LOKI" class="com.github.loki4j.logback.Loki4jAppender">
+
+        <http>
+            <url>${LOKI_URL:-http://localhost:3100}/loki/api/v1/push</url>
+        </http>
+
+        <!-- Low-cardinality stream labels only -->
+        <labels>
+            app = otel-demo
+            level = %level
+        </labels>
+
+        <!-- JSON body: standard fields + all MDC entries (orderId, category, etc.) -->
+        <message class="com.github.loki4j.logback.JsonLayout">
+            <!-- MDC fields are included automatically by the mdc provider -->
+        </message>
+
+        <batch>
+            <maxItems>100</maxItems>
+            <timeoutMs>5000</timeoutMs>
+        </batch>
+
+        <drainOnStop>true</drainOnStop>
+        <verbose>false</verbose>
+    </appender>
+
+    <!-- ── Async wrapper ──────────────────────────────────────────────────── -->
+    <appender name="ASYNC_LOKI" class="ch.qos.logback.classic.AsyncAppender">
+        <appender-ref ref="LOKI"/>
+        <queueSize>10000</queueSize>
+        <discardingThreshold>0</discardingThreshold>
+        <neverBlock>true</neverBlock>
+    </appender>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="ASYNC_LOKI"/>
+    </root>
+
+    <logger name="com.example.oteldemo" level="DEBUG"/>
+    <logger name="org.springframework"  level="WARN"/>
+    <logger name="com.github.loki4j"    level="WARN"/>
+
+</configuration>
